@@ -111,8 +111,28 @@ type ManualCompetitor = {
   price: string;
 };
 
+type ManualRecentDeal = {
+  address: string;
+  dealDate: string;
+  rooms: string;
+  floor: string;
+  sqm: string;
+  nonBuiltSqm: string;
+  price: string;
+};
+
 const EMPTY_COMPETITORS: ManualCompetitor[] = Array.from({ length: 5 }).map(() => ({
   address: "",
+  rooms: "",
+  floor: "",
+  sqm: "",
+  nonBuiltSqm: "",
+  price: "",
+}));
+
+const EMPTY_RECENT_DEALS: ManualRecentDeal[] = Array.from({ length: 5 }).map(() => ({
+  address: "",
+  dealDate: "",
   rooms: "",
   floor: "",
   sqm: "",
@@ -138,6 +158,7 @@ export default function CmaAgent() {
   const [report, setReport] = useState<CmaResult | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
   const [manualCompetitors, setManualCompetitors] = useState<ManualCompetitor[]>(EMPTY_COMPETITORS);
+  const [manualRecentDeals, setManualRecentDeals] = useState<ManualRecentDeal[]>(EMPTY_RECENT_DEALS);
   const recaptchaContainerRef = useRef<HTMLDivElement>(null);
   const recaptchaWidgetIdRef = useRef<number | null>(null);
   const [recaptchaReady, setRecaptchaReady] = useState(false);
@@ -234,6 +255,12 @@ export default function CmaAgent() {
 
   const setManualCompetitorField = (index: number, key: keyof ManualCompetitor, value: string) => {
     setManualCompetitors((previous) =>
+      previous.map((item, currentIndex) => (currentIndex === index ? { ...item, [key]: value } : item)),
+    );
+  };
+
+  const setManualRecentDealField = (index: number, key: keyof ManualRecentDeal, value: string) => {
+    setManualRecentDeals((previous) =>
       previous.map((item, currentIndex) => (currentIndex === index ? { ...item, [key]: value } : item)),
     );
   };
@@ -366,6 +393,7 @@ export default function CmaAgent() {
       setReport(nextResult);
       setIsEditMode(false);
       setManualCompetitors(EMPTY_COMPETITORS);
+      setManualRecentDeals(EMPTY_RECENT_DEALS);
       toast.success("דוח ה-CMA מוכן.");
     } catch (error: any) {
       toast.error(error.message || "הפקת דוח ה-CMA נכשלה.");
@@ -404,6 +432,48 @@ export default function CmaAgent() {
     const builtSqm = parseNumberLike(item.sqm);
     if (!price || !builtSqm) return null;
     return Math.round(price / builtSqm);
+  }
+
+  function getManualRecentDealPricePerSqm(item: ManualRecentDeal) {
+    const price = parseNumberLike(item.price);
+    const builtSqm = parseNumberLike(item.sqm);
+    if (!price || !builtSqm) return null;
+    return Math.round(price / builtSqm);
+  }
+
+  function addManualRecentDealsToReport() {
+    if (!report) return;
+
+    const rowsWithData = manualRecentDeals.filter((item) => Object.values(item).some(Boolean));
+    const validRows = rowsWithData.filter((item) => item.address.trim() && (parseNumberLike(item.price) ?? 0) > 0);
+    if (!validRows.length) {
+      toast.error("יש להזין לפחות כתובת ומחיר לעסקה ידנית.");
+      return;
+    }
+
+    const manualDeals: CmaDeal[] = validRows.map((item, index) => ({
+      dealId: -Date.now() - index,
+      address: item.address.trim(),
+      street: item.address.trim(),
+      neighborhood: report.neighborhoodLabel,
+      rooms: parseNumberLike(item.rooms),
+      sqm: parseNumberLike(item.sqm),
+      floor: item.floor.trim() || null,
+      nonBuiltSqm: parseNumberLike(item.nonBuiltSqm),
+      price: parseNumberLike(item.price) ?? 0,
+      pricePerSqm: getManualRecentDealPricePerSqm(item),
+      matchScore: 0,
+      matchLevel: "low",
+      matchLabel: "הזנה ידנית",
+      matchReason: "עסקה שהוזנה ידנית על ידי הסוכן",
+      dealDate: item.dealDate.trim() || "—",
+      propertyType: "עסקה ידנית",
+    }));
+
+    setReport((previous) => (previous ? { ...previous, deals: [...previous.deals, ...manualDeals] } : previous));
+    setManualRecentDeals(EMPTY_RECENT_DEALS);
+    setIsEditMode(true);
+    toast.success(`${manualDeals.length} עסקאות ידניות נוספו לדוח.`);
   }
 
   return (
@@ -673,6 +743,73 @@ export default function CmaAgent() {
                         </article>
                       ))}
                     </div>
+
+                    <section className="rounded-[28px] border border-dashed border-[#4b8067]/40 bg-[#fbfaf5] p-5 print:hidden">
+                      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                        <div>
+                          <p className="text-sm font-black uppercase tracking-[0.08em] text-[#4b8067]">Manual Recent Deals</p>
+                          <h4 className="mt-1 text-xl font-black text-slate-950">הוספת עסקאות אחרונות ידנית</h4>
+                          <p className="mt-2 text-sm leading-6 text-slate-500">כשאין מספיק עסקאות דומות, אפשר להזין כאן עסקאות שנסגרו ולצרף אותן לדוח.</p>
+                        </div>
+                        <Button
+                          type="button"
+                          onClick={addManualRecentDealsToReport}
+                          className="rounded-full bg-[#4b8067] text-white hover:bg-[#3a6b55]"
+                        >
+                          <Plus className="size-4" />
+                          הוסף לדוח
+                        </Button>
+                      </div>
+
+                      <div className="mt-4 overflow-x-auto">
+                        <table className="w-full min-w-[900px] table-fixed text-right text-sm">
+                          <thead>
+                            <tr className="border-b border-slate-200 text-slate-500">
+                              <th className="px-2 py-3 font-bold">כתובת</th>
+                              <th className="px-2 py-3 font-bold">תאריך</th>
+                              <th className="px-2 py-3 font-bold">חדרים</th>
+                              <th className="px-2 py-3 font-bold">קומה</th>
+                              <th className="px-2 py-3 font-bold">מ״ר בנוי</th>
+                              <th className="px-2 py-3 font-bold">מ״ר לא בנוי</th>
+                              <th className="px-2 py-3 font-bold">מחיר</th>
+                              <th className="px-2 py-3 font-bold">מחיר למ״ר</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {manualRecentDeals.map((item, index) => (
+                              <tr key={`manual-recent-deal-${index}`} className="border-b border-slate-100 last:border-b-0">
+                                <td className="px-2 py-2 align-top">
+                                  <input value={item.address} onChange={(event) => setManualRecentDealField(index, "address", event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm" placeholder="רחוב ומספר" />
+                                </td>
+                                <td className="px-2 py-2 align-top">
+                                  <input value={item.dealDate} onChange={(event) => setManualRecentDealField(index, "dealDate", event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm" placeholder="01/2026" />
+                                </td>
+                                <td className="px-2 py-2 align-top">
+                                  <input value={item.rooms} onChange={(event) => setManualRecentDealField(index, "rooms", event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm" placeholder="4" />
+                                </td>
+                                <td className="px-2 py-2 align-top">
+                                  <input value={item.floor} onChange={(event) => setManualRecentDealField(index, "floor", event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm" placeholder="3" />
+                                </td>
+                                <td className="px-2 py-2 align-top">
+                                  <input value={item.sqm} onChange={(event) => setManualRecentDealField(index, "sqm", event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm" placeholder="90" />
+                                </td>
+                                <td className="px-2 py-2 align-top">
+                                  <input value={item.nonBuiltSqm} onChange={(event) => setManualRecentDealField(index, "nonBuiltSqm", event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm" placeholder="12" />
+                                </td>
+                                <td className="px-2 py-2 align-top">
+                                  <input value={item.price} onChange={(event) => setManualRecentDealField(index, "price", event.target.value)} className="h-10 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm" placeholder="2,800,000" />
+                                </td>
+                                <td className="px-2 py-2 align-top">
+                                  <span className="block h-10 rounded-xl bg-white px-2 py-2 font-bold text-slate-700">
+                                    {getManualRecentDealPricePerSqm(item) ? `₪${getManualRecentDealPricePerSqm(item)?.toLocaleString("he-IL")}` : "—"}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
 
                     <section className="rounded-[28px] border border-slate-200 p-4">
                       <div className="flex items-center justify-between gap-3">
