@@ -2111,8 +2111,8 @@ export const appRouter = router({
       ctx.res.clearCookie("team_shay_agent_session", { ...cookieOptions, maxAge: -1 });
       return { success: true } as const;
     }),
-    listProperties: agentProcedure.query(async ({ ctx }) => {
-      return listAgentProperties(ctx.agentSession.id);
+    listProperties: agentProcedure.query(async () => {
+      return listAllProperties();
     }),
     createProperty: agentProcedure
       .input(propertyInputSchema)

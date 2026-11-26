@@ -75,7 +75,7 @@ export default function AgentDashboard() {
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="text-sm font-black uppercase tracking-[0.08em] text-[#4b8067]">Dashboard</p>
-              <h2 className="mt-2 text-3xl font-black text-black md:text-4xl">הנכסים שלי</h2>
+              <h2 className="mt-2 text-3xl font-black text-black md:text-4xl">נכסי הצוות</h2>
               <p className="mt-2 text-base leading-7 text-slate-500">
                 מאגר הנכסים הפעיל — עריכה, עדכון סטטוסים והוספה מהירה.
               </p>
@@ -111,7 +111,7 @@ export default function AgentDashboard() {
             <div className="rounded-[28px] border border-slate-100 bg-white p-4 shadow-sm md:p-6">
               <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 md:flex-row md:items-center md:justify-between">
                 <div>
-                  <h3 className="text-xl font-black text-black">כרטיסי הנכסים שלי</h3>
+                  <h3 className="text-xl font-black text-black">כרטיסי נכסי הצוות</h3>
                   <p className="mt-1 text-sm text-slate-500">לחץ "צפייה" לפרטים מורחבים בצד ימין.</p>
                 </div>
                 <div className="inline-flex items-center gap-2 rounded-full bg-[#eef3ef] px-4 py-2 text-sm font-bold text-[#4b8067]">
@@ -160,15 +160,17 @@ export default function AgentDashboard() {
                         </div>
 
                         <div className="mt-4 flex flex-wrap justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => navigate(`/agent-dashboard/new-property?id=${property.id}`)}
-                            className="rounded-full border-slate-200 text-slate-700 hover:bg-slate-50 font-bold"
-                          >
-                            <Pencil className="size-3.5" />
-                            עריכה
-                          </Button>
+                          {property.agentId === agent?.id ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => navigate(`/agent-dashboard/new-property?id=${property.id}`)}
+                              className="rounded-full border-slate-200 text-slate-700 hover:bg-slate-50 font-bold"
+                            >
+                              <Pencil className="size-3.5" />
+                              עריכה
+                            </Button>
+                          ) : null}
                           <Button
                             variant="outline"
                             size="sm"
@@ -178,16 +180,18 @@ export default function AgentDashboard() {
                             <Eye className="size-3.5" />
                             צפייה
                           </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleDelete(property.id)}
-                            disabled={deleteMutation.isPending}
-                            className="rounded-full border-red-200 text-red-500 hover:bg-red-50 font-bold"
-                          >
-                            <Trash2 className="size-3.5" />
-                            מחיקה
-                          </Button>
+                          {property.agentId === agent?.id ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleDelete(property.id)}
+                              disabled={deleteMutation.isPending}
+                              className="rounded-full border-red-200 text-red-500 hover:bg-red-50 font-bold"
+                            >
+                              <Trash2 className="size-3.5" />
+                              מחיקה
+                            </Button>
+                          ) : null}
                         </div>
                       </div>
                     </article>
@@ -231,19 +235,23 @@ export default function AgentDashboard() {
                   <p className="mt-3 text-xl font-black text-[#4b8067]">{selectedSummary?.price}</p>
                   <p className="mt-3 text-sm leading-7 text-slate-600">{selectedProperty.description}</p>
                   <div className="mt-5 flex flex-wrap gap-3">
-                    <Button
-                      onClick={() => navigate(`/agent-dashboard/new-property?id=${selectedProperty.id}`)}
-                      className="rounded-full bg-[#4b8067] text-white hover:bg-[#3a6b55] font-bold"
-                    >
-                      עריכת הנכס
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => handleDelete(selectedProperty.id)}
-                      className="rounded-full border-red-200 text-red-500 hover:bg-red-50 font-bold"
-                    >
-                      מחיקה
-                    </Button>
+                    {selectedProperty.agentId === agent?.id ? (
+                      <>
+                        <Button
+                          onClick={() => navigate(`/agent-dashboard/new-property?id=${selectedProperty.id}`)}
+                          className="rounded-full bg-[#4b8067] text-white hover:bg-[#3a6b55] font-bold"
+                        >
+                          עריכת הנכס
+                        </Button>
+                        <Button
+                          variant="outline"
+                          onClick={() => handleDelete(selectedProperty.id)}
+                          className="rounded-full border-red-200 text-red-500 hover:bg-red-50 font-bold"
+                        >
+                          מחיקה
+                        </Button>
+                      </>
+                    ) : null}
                   </div>
                 </div>
               ) : (
