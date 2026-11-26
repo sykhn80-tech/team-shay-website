@@ -12,13 +12,11 @@ import {
   createLeadSubmission,
   createStaffAccount,
   createTestimonial,
-  deleteAgentProperty,
   deletePropertyById,
   deleteStaffAccount,
   deleteTestimonial,
   ensureCmsSeedData,
   ensureDefaultAgentAccounts,
-  getAgentPropertyById,
   getHomepagePayload,
   getMarketingSection,
   getProjects,
@@ -32,7 +30,6 @@ import {
   listPublishedProjects,
   passwordFromAgentEmail,
   listStaffAccounts,
-  updateAgentProperty,
   updateMarketingSection as saveMarketingSection,
   updateProjects,
   updatePropertyById,
@@ -2068,8 +2065,8 @@ export const appRouter = router({
     }),
     propertyById: agentProcedure
       .input(z.object({ propertyId: z.number().int().positive() }))
-      .query(async ({ ctx, input }) => {
-        return getAgentPropertyById(ctx.agentSession.id, input.propertyId);
+      .query(async ({ input }) => {
+        return getPropertyById(input.propertyId);
       }),
     login: publicProcedure
       .input(
@@ -2152,7 +2149,7 @@ export const appRouter = router({
       .input(z.object({ propertyId: z.number().int().positive(), data: propertyInputSchema }))
       .mutation(async ({ ctx, input }) => {
         const uploadedImages = await uploadImagesForProperty(ctx.agentSession.id, input.data.images);
-        const existingProperty = await getAgentPropertyById(ctx.agentSession.id, input.propertyId);
+        const existingProperty = await getPropertyById(input.propertyId);
         if (!existingProperty) {
           throw new Error("הנכס המבוקש לא נמצא.");
         }
@@ -2160,8 +2157,7 @@ export const appRouter = router({
           ? resolveFeaturedUploadUrl(uploadedImages, input.data.featuredImageIndex)
           : input.data.featuredImageUrl ?? existingProperty.featuredImageUrl;
 
-        await updateAgentProperty(
-          ctx.agentSession.id,
+        await updatePropertyById(
           input.propertyId,
           {
             title: input.data.title,
@@ -2189,7 +2185,7 @@ export const appRouter = router({
     deleteProperty: agentProcedure
       .input(z.object({ propertyId: z.number().int().positive() }))
       .mutation(async ({ ctx, input }) => {
-        await deleteAgentProperty(ctx.agentSession.id, input.propertyId);
+        await deletePropertyById(input.propertyId);
         return { success: true } as const;
       }),
     generateMarketing: agentProcedure

@@ -160,17 +160,15 @@ export default function AgentDashboard() {
                         </div>
 
                         <div className="mt-4 flex flex-wrap justify-end gap-2">
-                          {property.agentId === agent?.id ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => navigate(`/agent-dashboard/new-property?id=${property.id}`)}
-                              className="rounded-full border-slate-200 text-slate-700 hover:bg-slate-50 font-bold"
-                            >
-                              <Pencil className="size-3.5" />
-                              עריכה
-                            </Button>
-                          ) : null}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => navigate(`/agent-dashboard/new-property?id=${property.id}`)}
+                            className="rounded-full border-slate-200 text-slate-700 hover:bg-slate-50 font-bold"
+                          >
+                            <Pencil className="size-3.5" />
+                            עריכה
+                          </Button>
                           <Button
                             variant="outline"
                             size="sm"
@@ -180,18 +178,16 @@ export default function AgentDashboard() {
                             <Eye className="size-3.5" />
                             צפייה
                           </Button>
-                          {property.agentId === agent?.id ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleDelete(property.id)}
-                              disabled={deleteMutation.isPending}
-                              className="rounded-full border-red-200 text-red-500 hover:bg-red-50 font-bold"
-                            >
-                              <Trash2 className="size-3.5" />
-                              מחיקה
-                            </Button>
-                          ) : null}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleDelete(property.id)}
+                            disabled={deleteMutation.isPending}
+                            className="rounded-full border-red-200 text-red-500 hover:bg-red-50 font-bold"
+                          >
+                            <Trash2 className="size-3.5" />
+                            מחיקה
+                          </Button>
                         </div>
                       </div>
                     </article>
@@ -235,23 +231,19 @@ export default function AgentDashboard() {
                   <p className="mt-3 text-xl font-black text-[#4b8067]">{selectedSummary?.price}</p>
                   <p className="mt-3 text-sm leading-7 text-slate-600">{selectedProperty.description}</p>
                   <div className="mt-5 flex flex-wrap gap-3">
-                    {selectedProperty.agentId === agent?.id ? (
-                      <>
-                        <Button
-                          onClick={() => navigate(`/agent-dashboard/new-property?id=${selectedProperty.id}`)}
-                          className="rounded-full bg-[#4b8067] text-white hover:bg-[#3a6b55] font-bold"
-                        >
-                          עריכת הנכס
-                        </Button>
-                        <Button
-                          variant="outline"
-                          onClick={() => handleDelete(selectedProperty.id)}
-                          className="rounded-full border-red-200 text-red-500 hover:bg-red-50 font-bold"
-                        >
-                          מחיקה
-                        </Button>
-                      </>
-                    ) : null}
+                    <Button
+                      onClick={() => navigate(`/agent-dashboard/new-property?id=${selectedProperty.id}`)}
+                      className="rounded-full bg-[#4b8067] text-white hover:bg-[#3a6b55] font-bold"
+                    >
+                      עריכת הנכס
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => handleDelete(selectedProperty.id)}
+                      className="rounded-full border-red-200 text-red-500 hover:bg-red-50 font-bold"
+                    >
+                      מחיקה
+                    </Button>
                   </div>
                 </div>
               ) : (
