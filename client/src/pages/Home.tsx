@@ -1146,7 +1146,7 @@ export default function Home() {
   return (
     <div className="home-page min-h-screen overflow-x-hidden bg-[#FBF7EF] text-[#2A211B]" dir="rtl">
       <div className="fixed inset-x-0 top-4 z-50 px-3 md:px-6">
-        <header className="relative mx-auto max-w-7xl origin-top scale-[0.9] rounded-full border border-[#4a382b] bg-[#1C1612] px-4 py-2 shadow-[0_12px_34px_rgba(28,22,18,0.28)] backdrop-blur-md md:px-6">
+        <header className="mobile-home-header relative mx-auto max-w-7xl origin-top scale-[0.9] rounded-full border border-[#4a382b] bg-[#1C1612] px-4 py-2 shadow-[0_12px_34px_rgba(28,22,18,0.28)] backdrop-blur-md md:px-6">
           <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
             <Button
               onClick={() => window.open(whatsappLink, "_blank", "noopener,noreferrer")}
