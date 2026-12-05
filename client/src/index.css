@@ -512,6 +512,10 @@ All global tokens should support a modern, clean, conversion-first interface.
 }
 
 @media (max-width: 767px) {
+  .mobile-home-header-logo {
+    transform: translateX(-64px);
+  }
+
   .testimonial-media {
     display: block;
     object-fit: contain !important;
