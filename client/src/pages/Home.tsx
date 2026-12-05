@@ -1181,7 +1181,7 @@ export default function Home() {
                 <span className="block h-[2px] w-6 rounded-full bg-[#FFFDF8]" />
               </button>
               <div className="flex items-center justify-center">
-                <img src={TEAM_LOGO} alt={BRAND_NAME} className="team-shay-logo h-24 w-auto brightness-0 invert md:h-28" />
+                <img src={TEAM_LOGO} alt={BRAND_NAME} className="team-shay-logo h-24 w-auto -translate-x-4 brightness-0 invert md:h-28 md:translate-x-0" />
               </div>
             </div>
           </div>
