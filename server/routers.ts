@@ -1,5 +1,7 @@
 import { COOKIE_NAME } from "@shared/const";
 import crypto from "node:crypto";
+import { SignJWT } from "jose";
+import { gunzipSync } from "node:zlib";
 import { z } from "zod";
 import { createAgentSessionToken } from "./_core/agentSession";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -326,6 +328,8 @@ const GOVMAP_BROWSER_HEADERS = {
   Referer: "https://www.govmap.gov.il/",
   Origin: "https://www.govmap.gov.il",
 };
+const NADLAN_API_BASE = "https://api.nadlan.gov.il";
+const NADLAN_PUBLIC_SIGNING_SECRET = "90c3e620192348f1bd46fcd9138c3c68";
 
 type GovmapAutocompletePayload = {
   results?: Array<{
@@ -362,6 +366,15 @@ type GovmapNeighborhoodDealsPayload = {
     dealNatureDescription?: string | null;
     neighborhood?: string | null;
   }>;
+};
+
+type NadlanDealDataPayload = {
+  data?: {
+    items?: unknown[];
+    total_rows?: number;
+  };
+  statusCode?: number;
+  message?: string;
 };
 
 type GovmapDeal = NonNullable<GovmapNeighborhoodDealsPayload["data"]>[number];
@@ -407,10 +420,12 @@ function normalizeGovmapDate(value: unknown) {
 function normalizeGovmapDeal(raw: unknown): GovmapDeal | null {
   if (!raw || typeof raw !== "object") return null;
   const item = raw as Record<string, unknown>;
+  const rawAddress = asText(item.address ?? (Array.isArray(item.addresses) ? item.addresses[0] : ""));
+  const addressMatch = rawAddress.match(/^(.*?)(?:\s+)(\d+(?:[./-]\d+)?)$/);
   const dealAmount = asFiniteNumber(item.dealAmount ?? item.deal_amount ?? item.price ?? item.amount);
   const assetArea = asFiniteNumber(item.assetArea ?? item.asset_area ?? item.sqm ?? item.area);
   const assetRoomNum = asFiniteNumber(item.assetRoomNum ?? item.asset_room_num ?? item.rooms ?? item.roomNum);
-  const dealId = asFiniteNumber(item.dealId ?? item.deal_id ?? item.id);
+  const dealId = asFiniteNumber(item.dealId ?? item.deal_id ?? item.assetId ?? item.asset_id ?? item.id);
   const dealDate = normalizeGovmapDate(item.dealDate ?? item.deal_date ?? item.date ?? item.transactionDate);
 
   if (dealId == null || dealAmount == null || !dealDate) return null;
@@ -419,12 +434,12 @@ function normalizeGovmapDeal(raw: unknown): GovmapDeal | null {
     dealId,
     dealAmount,
     dealDate,
-    settlementNameHeb: asText(item.settlementNameHeb ?? item.settlement_name ?? item.city ?? item.cityName),
-    streetNameHeb: asText(item.streetNameHeb ?? item.street_name ?? item.street ?? item.streetName) || null,
-    houseNum: asFiniteNumber(item.houseNum ?? item.house_number ?? item.houseNumber),
-    floorNo: asText(item.floorNo ?? item.floor ?? item.floorNumber) || null,
-    assetArea,
-    assetRoomNum,
+    settlementNameHeb: asText(item.settlementNameHeb ?? item.settlement_name ?? item.settlement ?? item.setlName ?? item.city ?? item.cityName),
+    streetNameHeb: asText(item.streetNameHeb ?? item.street_name ?? item.street ?? item.streetName ?? addressMatch?.[1]) || null,
+    houseNum: asFiniteNumber(item.houseNum ?? item.house_number ?? item.houseNumber ?? addressMatch?.[2]),
+    floorNo: asText(item.floorNo ?? item.floor ?? item.floorNumber ?? item.floor_num) || null,
+    assetArea: assetArea ?? asFiniteNumber(item.assetAreaSqm ?? item.size),
+    assetRoomNum: assetRoomNum ?? asFiniteNumber(item.roomNum ?? item.room_num),
     propertyTypeDescription: asText(item.propertyTypeDescription ?? item.property_type ?? item.propertyType) || null,
     dealNatureDescription: asText(item.dealNatureDescription ?? item.deal_nature ?? item.dealNature) || null,
     neighborhood: asText(item.neighborhood ?? item.neighborhoodName ?? item.neighborhood_name) || null,
@@ -527,6 +542,91 @@ async function fetchOverAddressDeals(input: z.infer<typeof cmaInputSchema>) {
       settlement: input.city.trim() || CMA_DEFAULT_CITY_NAME,
     }))
     .map(normalizeOverDeal)
+    .filter((deal): deal is GovmapDeal => Boolean(deal));
+}
+
+async function fetchNadlanServerRecaptchaToken(clientToken: string) {
+  const response = await fetch(`${NADLAN_API_BASE}/token-verify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: clientToken }),
+  });
+  if (!response.ok) return null;
+
+  const payload = (await response.json()) as { token?: string; body?: string };
+  if (payload.token) return payload.token.replace(/"/g, "");
+  if (payload.body) {
+    try {
+      const nested = JSON.parse(payload.body) as { token?: string };
+      return nested.token?.replace(/"/g, "") ?? null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+async function signNadlanPayload(payload: Record<string, unknown>, reverse = false) {
+  const token = await new SignJWT(payload)
+    .setProtectedHeader({ alg: "HS256" })
+    .sign(new TextEncoder().encode(NADLAN_PUBLIC_SIGNING_SECRET));
+  return reverse ? token.split("").reverse().join("") : token;
+}
+
+function decodeNadlanDealData(raw: string): NadlanDealDataPayload | null {
+  try {
+    const decoded = gunzipSync(Buffer.from(raw, "base64")).toString("utf8");
+    return JSON.parse(decoded) as NadlanDealDataPayload;
+  } catch {
+    try {
+      return JSON.parse(raw) as NadlanDealDataPayload;
+    } catch {
+      return null;
+    }
+  }
+}
+
+async function fetchNadlanDealData(
+  baseName: string,
+  baseId: number | string,
+  clientRecaptchaToken: string,
+  input: z.infer<typeof cmaInputSchema>,
+) {
+  const recaptchaToken = await fetchNadlanServerRecaptchaToken(clientRecaptchaToken);
+  if (!recaptchaToken) return [] as GovmapDeal[];
+
+  const payload: Record<string, unknown> = {
+    base_id: String(baseId),
+    base_name: baseName,
+    fetch_number: 1,
+    type_order: "dealDate_down",
+    token: recaptchaToken,
+  };
+  const rooms = parseNumericInput(input.rooms);
+  if (rooms != null) payload.room_num = String(rooms);
+
+  const now = Math.floor(Date.now() / 1000);
+  const simpleToken = await signNadlanPayload({
+    domain: "www.nadlan.gov.il",
+    exp: now + 300,
+  });
+  payload.sk = simpleToken;
+  payload.exp = now + 300;
+  payload.domain = "www.nadlan.gov.il";
+
+  const signedPayload = await signNadlanPayload(payload, true);
+  const response = await fetch(`${NADLAN_API_BASE}/deal-data`, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify({ "##": signedPayload }),
+  });
+  if (!response.ok) return [] as GovmapDeal[];
+
+  const responseText = await response.text();
+  const decoded = decodeNadlanDealData(responseText);
+  const items = Array.isArray(decoded?.data?.items) ? decoded.data.items : [];
+  return items
+    .map((item) => normalizeGovmapDeal(item))
     .filter((deal): deal is GovmapDeal => Boolean(deal));
 }
 
@@ -1049,6 +1149,7 @@ async function fetchNeighborhoodReference(neighborhood: string, city?: string, s
     return {
       label: result.text ?? searchTerm,
       govmapNeighborhoodId,
+      addressId: result.type === "address" ? govmapNeighborhoodId : null,
       point,
     };
   };
@@ -2251,9 +2352,26 @@ export const appRouter = router({
 
           let nearbyStreetNames = new Set<string>();
           let rawDeals: NonNullable<GovmapNeighborhoodDealsPayload["data"]> = [];
+          if (input.recaptchaToken && neighborhoodRef) {
+            try {
+              const officialBase = neighborhoodRef.addressId ?? null;
+              if (officialBase != null) {
+                rawDeals = await fetchNadlanDealData("addr_id", officialBase, input.recaptchaToken, input);
+              }
+
+              if (!rawDeals.length && typeof neighborhoodRef.govmapNeighborhoodId === "number" && Number.isFinite(neighborhoodRef.govmapNeighborhoodId)) {
+                const legacyNeighborhoodId = await getLegacyNeighborhoodId(neighborhoodRef.govmapNeighborhoodId);
+                rawDeals = await fetchNadlanDealData("neighborhoodId", legacyNeighborhoodId, input.recaptchaToken, input);
+              }
+              console.info("[CMA] official Nadlan deal-data loaded", { count: rawDeals.length });
+            } catch (error) {
+              console.warn("[CMA] official Nadlan deal-data unavailable; continuing with existing sources", error instanceof Error ? error.message : error);
+            }
+          }
+
           if (input.street.trim() && input.houseNumber.trim()) {
             try {
-              rawDeals = await fetchOverAddressDeals(input);
+              if (!rawDeals.length) rawDeals = await fetchOverAddressDeals(input);
               console.info("[CMA] exact address deals loaded", { count: rawDeals.length });
             } catch (error) {
               console.warn("[CMA] exact address lookup unavailable", error instanceof Error ? error.message : error);
@@ -2282,6 +2400,35 @@ export const appRouter = router({
               );
             } catch {
               pageData = null;
+            }
+          }
+
+          // The new site returns the exact building first. If that building
+          // has fewer than three usable matches, widen to the same official
+          // neighborhood dataset before falling back to the older sources.
+          if (input.recaptchaToken && pageData?.neighborhoodId != null) {
+            const currentComparableDeals = selectComparableDeals(rawDeals, input, nearbyStreetNames);
+            if (currentComparableDeals.length < 3) {
+              try {
+                const neighborhoodDeals = await fetchNadlanDealData(
+                  "neighborhoodId",
+                  pageData.neighborhoodId,
+                  input.recaptchaToken,
+                  input,
+                );
+                const existingDealKeys = new Set(
+                  rawDeals.map((deal) => `${deal.dealDate}|${deal.dealAmount}|${deal.streetNameHeb}|${deal.houseNum}`),
+                );
+                rawDeals = [
+                  ...rawDeals,
+                  ...neighborhoodDeals.filter(
+                    (deal) => !existingDealKeys.has(`${deal.dealDate}|${deal.dealAmount}|${deal.streetNameHeb}|${deal.houseNum}`),
+                  ),
+                ];
+                console.info("[CMA] widened to official neighborhood deal-data", { count: neighborhoodDeals.length });
+              } catch (error) {
+                console.warn("[CMA] official neighborhood widening unavailable", error instanceof Error ? error.message : error);
+              }
             }
           }
 
