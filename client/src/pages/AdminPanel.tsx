@@ -383,6 +383,7 @@ export default function AdminPanel() {
     },
     onError: (error) => toast.error(error.message || "שמירת סקשן השיווק נכשלה."),
   });
+  const uploadMarketingMediaMutation = trpc.admin.uploadMarketingMedia.useMutation();
   const updateProjectsMutation = trpc.admin.updateProjects.useMutation({
     onSuccess: async () => {
       await Promise.all([utils.admin.dashboard.invalidate(), utils.publicSite.projects.invalidate()]);
@@ -610,19 +611,32 @@ export default function AdminPanel() {
       .map((item) => item.trim())
       .filter(Boolean);
 
+    const items = await Promise.all(
+      marketingSectionForm.items.map(async (item) => {
+        const mediaUrl = item.mediaUrl.upload
+          ? (await uploadMarketingMediaMutation.mutateAsync({ itemId: item.id, kind: "media", media: item.mediaUrl.upload })).url
+          : item.mediaUrl.storedUrl || null;
+        const posterUrl = item.posterUrl.upload
+          ? (await uploadMarketingMediaMutation.mutateAsync({ itemId: item.id, kind: "poster", media: item.posterUrl.upload })).url
+          : item.posterUrl.storedUrl || null;
+
+        return {
+          id: item.id,
+          title: item.title,
+          description: item.description,
+          type: item.type,
+          mediaUrl,
+          posterUrl,
+        };
+      }),
+    );
+
     await updateMarketingSectionMutation.mutateAsync({
       eyebrow: marketingSectionForm.eyebrow,
       title: marketingSectionForm.title,
       subtitle: marketingSectionForm.subtitle,
       highlights,
-      items: marketingSectionForm.items.map((item) => ({
-        id: item.id,
-        title: item.title,
-        description: item.description,
-        type: item.type,
-        mediaUrl: serializeImageField(item.mediaUrl) || null,
-        posterUrl: serializeImageField(item.posterUrl),
-      })),
+      items,
     });
   };
 

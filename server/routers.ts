@@ -2604,6 +2604,20 @@ export const appRouter = router({
       const marketingSection = await saveMarketingSection({ ...input, items: resolvedItems });
       return { success: true, marketingSection } as const;
     }),
+    uploadMarketingMedia: agentProcedure
+      .input(z.object({
+        itemId: z.string().min(1),
+        kind: z.enum(["media", "poster"]),
+        media: imageInputSchema,
+      }))
+      .mutation(async ({ input }) => {
+        const storagePath = input.kind === "poster"
+          ? `team-shay/marketing-section/${input.itemId}/poster`
+          : `team-shay/marketing-section/${input.itemId}`;
+        const url = await resolveStoredMedia(storagePath, input.media, `marketing-${input.kind}`);
+        if (!url) throw new Error("העלאת המדיה נכשלה.");
+        return { url } as const;
+      }),
     updateProjects: adminProcedure
       .input(z.object({ projects: z.array(projectInputSchema).max(30) }))
       .mutation(async ({ input }) => {
