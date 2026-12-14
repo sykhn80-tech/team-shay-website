@@ -112,6 +112,7 @@ const allowedMimeTypes: UploadMimeType[] = ["image/jpeg", "image/png", "image/we
 const allowedMediaMimeTypes: UploadMediaMimeType[] = ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "video/quicktime"];
 const maxImageUploadBytes = 5 * 1024 * 1024;
 const maxVideoUploadBytes = 3 * 1024 * 1024;
+const maxEncodedImageBytes = 1.75 * 1024 * 1024;
 
 const buildImageField = (url?: string | null): ImageFieldState => ({
   storedUrl: url ?? "",
@@ -216,15 +217,49 @@ async function fileToBase64(file: File) {
   });
 }
 
+async function compressImageForUpload(file: File) {
+  if (!file.type.startsWith("image/") || file.size <= maxEncodedImageBytes) return file;
+
+  const sourceUrl = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error("עיבוד התמונה נכשלה."));
+      element.src = sourceUrl;
+    });
+
+    const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    let quality = 0.82;
+    let blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    while (blob && blob.size > maxEncodedImageBytes && quality > 0.5) {
+      quality -= 0.08;
+      blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    }
+    if (!blob) return file;
+
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "image";
+    return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
+  } finally {
+    URL.revokeObjectURL(sourceUrl);
+  }
+}
+
 async function buildUploadImagePayload(file: File): Promise<UploadImagePayload> {
-  const mimeType: UploadMediaMimeType = allowedMediaMimeTypes.includes(file.type as UploadMediaMimeType)
-    ? (file.type as UploadMediaMimeType)
+  const preparedFile = await compressImageForUpload(file);
+  const mimeType: UploadMediaMimeType = allowedMediaMimeTypes.includes(preparedFile.type as UploadMediaMimeType)
+    ? (preparedFile.type as UploadMediaMimeType)
     : "image/jpeg";
 
   return {
-    name: file.name,
+    name: preparedFile.name,
     mimeType,
-    dataBase64: await fileToBase64(file),
+    dataBase64: await fileToBase64(preparedFile),
   };
 }
 
