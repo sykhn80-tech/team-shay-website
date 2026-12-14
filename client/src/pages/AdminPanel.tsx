@@ -604,43 +604,47 @@ export default function AdminPanel() {
     });
   };
 
-  const handleSaveMarketingSection = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const saveMarketingSection = async () => {
     const highlights = marketingSectionForm.highlightsText
       .split("\n")
       .map((item) => item.trim())
       .filter(Boolean);
 
-    const items: MarketingSectionFormState["items"] = [];
-    for (const item of marketingSectionForm.items) {
-      const mediaUrl = item.mediaUrl.upload
-        ? (await uploadMarketingMediaMutation.mutateAsync({ itemId: item.id, kind: "media", media: item.mediaUrl.upload })).url
-        : item.mediaUrl.storedUrl || null;
-      const posterUrl = item.posterUrl.upload
-        ? (await uploadMarketingMediaMutation.mutateAsync({ itemId: item.id, kind: "poster", media: item.posterUrl.upload })).url
-        : item.posterUrl.storedUrl || null;
+    try {
+      const items: MarketingSectionFormState["items"] = [];
+      for (const item of marketingSectionForm.items) {
+        const mediaUrl = item.mediaUrl.upload
+          ? (await uploadMarketingMediaMutation.mutateAsync({ itemId: item.id, kind: "media", media: item.mediaUrl.upload })).url
+          : item.mediaUrl.storedUrl || null;
+        const posterUrl = item.posterUrl.upload
+          ? (await uploadMarketingMediaMutation.mutateAsync({ itemId: item.id, kind: "poster", media: item.posterUrl.upload })).url
+          : item.posterUrl.storedUrl || null;
 
-      items.push({
-        ...item,
-        mediaUrl: { storedUrl: mediaUrl ?? "", previewUrl: mediaUrl ?? "", upload: null },
-        posterUrl: { storedUrl: posterUrl ?? "", previewUrl: posterUrl ?? "", upload: null },
+        items.push({
+          ...item,
+          mediaUrl: { storedUrl: mediaUrl ?? "", previewUrl: mediaUrl ?? "", upload: null },
+          posterUrl: { storedUrl: posterUrl ?? "", previewUrl: posterUrl ?? "", upload: null },
+        });
+      }
+
+      await updateMarketingSectionMutation.mutateAsync({
+        eyebrow: marketingSectionForm.eyebrow,
+        title: marketingSectionForm.title,
+        subtitle: marketingSectionForm.subtitle,
+        highlights,
+        items: items.map(({ id, title, description, type, mediaUrl, posterUrl }) => ({
+          id,
+          title,
+          description,
+          type,
+          mediaUrl: mediaUrl.storedUrl || null,
+          posterUrl: posterUrl.storedUrl || null,
+        })),
       });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "שמירת סקשן השיווק נכשלה.";
+      toast.error(message);
     }
-
-    await updateMarketingSectionMutation.mutateAsync({
-      eyebrow: marketingSectionForm.eyebrow,
-      title: marketingSectionForm.title,
-      subtitle: marketingSectionForm.subtitle,
-      highlights,
-      items: items.map(({ id, title, description, type, mediaUrl, posterUrl }) => ({
-        id,
-        title,
-        description,
-        type,
-        mediaUrl: mediaUrl.storedUrl || null,
-        posterUrl: posterUrl.storedUrl || null,
-      })),
-    });
   };
 
   const handleAddMarketingSectionItem = () => {
@@ -1109,7 +1113,10 @@ export default function AdminPanel() {
 
         <form
           id="admin-marketing-section"
-          onSubmit={handleSaveMarketingSection}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveMarketingSection();
+          }}
           className="rounded-[32px] border border-[#4b8067]/25 bg-white p-6 shadow-[0_18px_36px_rgba(15,23,42,0.05)] md:p-8"
         >
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
@@ -1124,7 +1131,8 @@ export default function AdminPanel() {
               </div>
             </div>
             <Button
-              type="submit"
+              type="button"
+              onClick={() => void saveMarketingSection()}
               disabled={updateMarketingSectionMutation.isPending || uploadMarketingMediaMutation.isPending}
               className="rounded-full bg-[#4b8067] px-8 text-white hover:bg-[#3a6b55]"
             >
