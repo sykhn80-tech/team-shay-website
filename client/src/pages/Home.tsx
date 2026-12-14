@@ -1628,7 +1628,7 @@ export default function Home() {
                             ) : (
                               <img src={item.mediaUrl} alt={item.title} className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105" loading="lazy" />
                             )}
-                            <span className="absolute inset-0 bg-gradient-to-t from-black/82 via-black/22 to-transparent" />
+                            <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/38 to-black/8" />
                             <div className="absolute inset-x-0 bottom-0 p-6 text-white">
                               <p className="text-sm font-black text-[#D9AE4C]">{item.type === "video" ? "וידאו" : "תמונה"}</p>
                               <h3 className="mt-2 text-2xl font-black leading-tight text-[#D9AE4C]">{item.title}</h3>
