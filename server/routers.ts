@@ -2589,14 +2589,20 @@ export const appRouter = router({
       return { success: true } as const;
     }),
     updateMarketingSection: agentProcedure.input(marketingSectionInputSchema).mutation(async ({ input }) => {
+      const existingSection = await getMarketingSection();
+      const existingItems = new Map(existingSection.items.map((item) => [item.id, item]));
       const resolvedItems = await Promise.all(
         input.items.map(async (item, index) => ({
           ...item,
           mediaUrl:
-            (await resolveStoredMedia(`team-shay/marketing-section/${item.id}`, item.mediaUrl, `marketing-${index + 1}`)) || "",
+            (await resolveStoredMedia(
+              `team-shay/marketing-section/${item.id}`,
+              item.mediaUrl ?? existingItems.get(item.id)?.mediaUrl ?? null,
+              `marketing-${index + 1}`,
+            )) || "",
           posterUrl: await resolveStoredMedia(
             `team-shay/marketing-section/${item.id}/poster`,
-            item.posterUrl,
+            item.posterUrl ?? existingItems.get(item.id)?.posterUrl ?? null,
             `marketing-poster-${index + 1}`,
           ),
         })),

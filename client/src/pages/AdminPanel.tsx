@@ -119,6 +119,11 @@ const buildImageField = (url?: string | null): ImageFieldState => ({
   upload: null,
 });
 
+function getStoredMediaUrlForSave(field: ImageFieldState) {
+  const value = field.storedUrl.trim();
+  return /^https?:\/\//i.test(value) ? value : null;
+}
+
 function isVideoMediaUrl(value?: string | null) {
   return Boolean(value && /\.(mp4|webm|mov)(\?|$)/i.test(value));
 }
@@ -615,10 +620,10 @@ export default function AdminPanel() {
       for (const item of marketingSectionForm.items) {
         const mediaUrl = item.mediaUrl.upload
           ? (await uploadMarketingMediaMutation.mutateAsync({ itemId: item.id, kind: "media", media: item.mediaUrl.upload })).url
-          : item.mediaUrl.storedUrl || null;
+          : getStoredMediaUrlForSave(item.mediaUrl);
         const posterUrl = item.posterUrl.upload
           ? (await uploadMarketingMediaMutation.mutateAsync({ itemId: item.id, kind: "poster", media: item.posterUrl.upload })).url
-          : item.posterUrl.storedUrl || null;
+          : getStoredMediaUrlForSave(item.posterUrl);
 
         items.push({
           ...item,
