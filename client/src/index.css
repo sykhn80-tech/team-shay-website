@@ -537,7 +537,7 @@ All global tokens should support a modern, clean, conversion-first interface.
   }
 
   .agent-card-image {
-    object-fit: contain !important;
+    object-fit: cover !important;
     object-position: center top !important;
   }
 }

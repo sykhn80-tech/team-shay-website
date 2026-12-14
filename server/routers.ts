@@ -2650,17 +2650,20 @@ export const appRouter = router({
       .input(z.object({ accountId: z.number().int().positive(), data: staffInputSchema.partial() }))
       .mutation(async ({ input }) => {
         const normalizedEmail = input.data.email?.toLowerCase();
+        const { photoUrl, password, ...staffData } = input.data;
+        const resolvedPhotoUrl = input.data.photoUrl === undefined
+          ? undefined
+          : await resolveStoredImage(
+              `team-shay/staff/${normalizedEmail ?? input.accountId}`,
+              photoUrl,
+              `staff-${input.accountId}`,
+            );
         const nextData = {
-          ...input.data,
-          email: normalizedEmail,
-          passwordHash: input.data.password ? hashAgentPassword(input.data.password) : undefined,
-          photoUrl: await resolveStoredImage(
-            `team-shay/staff/${normalizedEmail ?? input.accountId}`,
-            input.data.photoUrl,
-            `staff-${input.accountId}`,
-          ),
+          ...staffData,
+          ...(normalizedEmail ? { email: normalizedEmail } : {}),
+          ...(password ? { passwordHash: hashAgentPassword(password) } : {}),
+          ...(resolvedPhotoUrl !== undefined ? { photoUrl: resolvedPhotoUrl } : {}),
         };
-        delete (nextData as { password?: string }).password;
 
         await updateStaffAccount(input.accountId, nextData);
         return { success: true } as const;

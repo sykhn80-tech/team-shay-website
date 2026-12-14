@@ -59,6 +59,7 @@ const SHAY_BRAND_VIDEO_WEBM = "/media/shay-group-brand.webm";
 const SHAY_BRAND_VIDEO_MP4 = "/media/shay-group-brand.mp4";
 const SHAY_BRAND_VIDEO_POSTER = "/media/shay-group-brand-poster.jpg";
 const FOOTER_LOGO_URL = "/brand/shay-group-logo-trimmed.png";
+const SHAY_AGENT_IMAGE_URL = "/agents/shay-profile.jpeg";
 const EXIT_INTENT_SEEN_KEY = "shay-group-exit-intent-seen-at";
 const LEAD_SUBMITTED_KEY = "shay-group-lead-submitted";
 const EXIT_INTENT_COOLDOWN_MS = 3 * 24 * 60 * 60 * 1000;
@@ -128,9 +129,9 @@ type AgentDisplayOverride = {
 const agentDisplayOverrides = new Map<string, AgentDisplayOverride>([
   [
     "שיכהן",
-    { email: "shay2003ai@gmail.com", phone: "052-863-6631", expertise: "ראש הצוות, מומחה משא ומתן ושיווק פרויקטים", image: SHAY_ABOUT_IMAGE, imagePosition: "center 18%" },
+    { email: "shay2003ai@gmail.com", phone: "052-863-6631", expertise: "ראש הצוות, מומחה משא ומתן ושיווק פרויקטים", image: SHAY_AGENT_IMAGE_URL, imagePosition: "center 18%" },
   ],
-  ["שי", { email: "shay2003ai@gmail.com", phone: "052-863-6631", expertise: "ראש הצוות, מומחה משא ומתן ושיווק פרויקטים", image: SHAY_ABOUT_IMAGE, imagePosition: "center 18%" }],
+  ["שי", { email: "shay2003ai@gmail.com", phone: "052-863-6631", expertise: "ראש הצוות, מומחה משא ומתן ושיווק פרויקטים", image: SHAY_AGENT_IMAGE_URL, imagePosition: "center 18%" }],
   [
     "אביעדניסים",
     {
@@ -1511,19 +1512,19 @@ export default function Home() {
                   key={agent.id}
                   className="group mx-auto w-full max-w-[340px] overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_16px_36px_rgba(15,23,42,0.06)] transition duration-300 hover:scale-[1.02] hover:shadow-[0_24px_56px_rgba(15,23,42,0.14)] sm:mx-0 sm:w-[calc(50%-0.5rem)] sm:max-w-none lg:w-[calc(33.333%-0.75rem)] xl:w-[250px]"
                 >
-                  <div className="relative h-48 overflow-hidden bg-[#0E241D]">
+                  <div className="relative aspect-[4/5] overflow-hidden bg-[#F3EADB]">
                     <img
                       src={agent.image}
                       alt={agent.name}
-                      className="agent-card-image h-full w-full object-contain"
-                      style={{ objectPosition: "center top" }}
+                      className="agent-card-image h-full w-full object-cover"
+                      style={{ objectPosition: agent.imagePosition || "center top", transform: agent.imageTransform }}
                       loading="lazy"
                       onError={(event) => {
                         event.currentTarget.classList.add("hidden");
                         event.currentTarget.nextElementSibling?.classList.remove("hidden");
                       }}
                     />
-                    <div className="absolute inset-0 hidden flex items-center justify-center bg-[#0E241D] text-4xl font-black text-[#D9AE4C]" aria-hidden="true">
+                    <div className="absolute inset-0 hidden flex items-center justify-center bg-[#F3EADB] text-4xl font-black text-[#2A211B]" aria-hidden="true">
                       {agent.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("")}
                     </div>
                   </div>
