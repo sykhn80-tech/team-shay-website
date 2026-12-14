@@ -620,7 +620,7 @@ export default function AdminPanel() {
         title: item.title,
         description: item.description,
         type: item.type,
-        mediaUrl: serializeImageField(item.mediaUrl) || item.mediaUrl.previewUrl,
+        mediaUrl: serializeImageField(item.mediaUrl) || null,
         posterUrl: serializeImageField(item.posterUrl),
       })),
     });
