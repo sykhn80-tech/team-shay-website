@@ -611,32 +611,35 @@ export default function AdminPanel() {
       .map((item) => item.trim())
       .filter(Boolean);
 
-    const items = await Promise.all(
-      marketingSectionForm.items.map(async (item) => {
-        const mediaUrl = item.mediaUrl.upload
-          ? (await uploadMarketingMediaMutation.mutateAsync({ itemId: item.id, kind: "media", media: item.mediaUrl.upload })).url
-          : item.mediaUrl.storedUrl || null;
-        const posterUrl = item.posterUrl.upload
-          ? (await uploadMarketingMediaMutation.mutateAsync({ itemId: item.id, kind: "poster", media: item.posterUrl.upload })).url
-          : item.posterUrl.storedUrl || null;
+    const items: MarketingSectionFormState["items"] = [];
+    for (const item of marketingSectionForm.items) {
+      const mediaUrl = item.mediaUrl.upload
+        ? (await uploadMarketingMediaMutation.mutateAsync({ itemId: item.id, kind: "media", media: item.mediaUrl.upload })).url
+        : item.mediaUrl.storedUrl || null;
+      const posterUrl = item.posterUrl.upload
+        ? (await uploadMarketingMediaMutation.mutateAsync({ itemId: item.id, kind: "poster", media: item.posterUrl.upload })).url
+        : item.posterUrl.storedUrl || null;
 
-        return {
-          id: item.id,
-          title: item.title,
-          description: item.description,
-          type: item.type,
-          mediaUrl,
-          posterUrl,
-        };
-      }),
-    );
+      items.push({
+        ...item,
+        mediaUrl: { storedUrl: mediaUrl ?? "", previewUrl: mediaUrl ?? "", upload: null },
+        posterUrl: { storedUrl: posterUrl ?? "", previewUrl: posterUrl ?? "", upload: null },
+      });
+    }
 
     await updateMarketingSectionMutation.mutateAsync({
       eyebrow: marketingSectionForm.eyebrow,
       title: marketingSectionForm.title,
       subtitle: marketingSectionForm.subtitle,
       highlights,
-      items,
+      items: items.map(({ id, title, description, type, mediaUrl, posterUrl }) => ({
+        id,
+        title,
+        description,
+        type,
+        mediaUrl: mediaUrl.storedUrl || null,
+        posterUrl: posterUrl.storedUrl || null,
+      })),
     });
   };
 
@@ -1122,8 +1125,8 @@ export default function AdminPanel() {
             </div>
             <Button
               type="submit"
-              disabled={updateMarketingSectionMutation.isPending}
-              className="rounded-full bg-[#4b8067] px-8 text-black hover:bg-[#3a6b55]"
+              disabled={updateMarketingSectionMutation.isPending || uploadMarketingMediaMutation.isPending}
+              className="rounded-full bg-[#4b8067] px-8 text-white hover:bg-[#3a6b55]"
             >
               {updateMarketingSectionMutation.isPending ? "שומרים..." : "שמירת סקשן השיווק"}
             </Button>
